@@ -431,7 +431,7 @@ def admin_required(view_func):
                     jsonify({"success": False, "error": "Forbidden: administrator access only."}),
                     403,
                 )
-            return redirect(url_for("home"))
+            return redirect(url_for("index_page"))
         return view_func(*args, **kwargs)
     return wrapped
 
@@ -555,10 +555,17 @@ def handle_internal_error(_error):
 # ---------------------------------------------------------------------------
 
 @app.route("/", methods=["GET"])
+def home():
+    """Redirect unauthenticated visitors to login and logged-in users to dashboard."""
+    if get_current_user():
+        return redirect(url_for("index_page"))
+    return redirect(url_for("login_page"))
+
+
 @app.route("/index.html", methods=["GET"])
 @login_required
-def home():
-    """Render the CloudVault user dashboard for authenticated users."""
+def index_page():
+    """Render the CloudVault user dashboard for authenticated users only."""
     return render_template("index.html")
 
 
@@ -754,7 +761,7 @@ def api_login():
                 "success": True,
                 "message": f"Signed in as {user['email']}.",
                 "user": serialize_user_row(user),
-                "redirect": "/",
+                "redirect": "/index.html",
             }
         ),
         200,
