@@ -16,6 +16,7 @@ import getpass
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -109,18 +110,37 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("CLOUDVAULT_SECURE_COOKIE", "0") == "1"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
-# Restrict CORS to local development origins when credentials are used
+def get_local_ip():
+    """Return this machine's LAN IPv4 address for same-Wi-Fi access (fallback: 127.0.0.1)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            # Does not send network traffic; only picks the active outbound interface
+            sock.connect(("8.8.8.8", 80))
+            return sock.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+LOCAL_IP = get_local_ip()
+ALLOWED_ORIGINS = [
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+]
+if LOCAL_IP not in ("127.0.0.1", "0.0.0.0"):
+    ALLOWED_ORIGINS.append(f"http://{LOCAL_IP}:5000")
+
+# Restrict CORS to local and same-network origins when credentials are used
 CORS(
     app,
     resources={
-        r"/upload": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/files": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/storage": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/download/*": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/preview/*": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/share/*": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/delete/*": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
-        r"/api/*": {"origins": ["http://127.0.0.1:5000", "http://localhost:5000"]},
+        r"/upload": {"origins": ALLOWED_ORIGINS},
+        r"/files": {"origins": ALLOWED_ORIGINS},
+        r"/storage": {"origins": ALLOWED_ORIGINS},
+        r"/download/*": {"origins": ALLOWED_ORIGINS},
+        r"/preview/*": {"origins": ALLOWED_ORIGINS},
+        r"/share/*": {"origins": ALLOWED_ORIGINS},
+        r"/delete/*": {"origins": ALLOWED_ORIGINS},
+        r"/api/*": {"origins": ALLOWED_ORIGINS},
     },
     supports_credentials=True,
 )
@@ -1578,13 +1598,15 @@ def delete_file(filename):
 
 if __name__ == "__main__":
     init_db()
+    local_ip = get_local_ip()
     print("=" * 60)
     print("  CloudVault Backend (Phase 4 - Flask + SQLite + Auth)")
-    print("  URL     : http://127.0.0.1:5000")
-    print(f"  Database: {DATABASE_PATH}")
+    print("  Local URL  : http://127.0.0.1:5000")
+    print(f"  Network URL: http://{local_ip}:5000")
+    print(f"  Database   : {DATABASE_PATH}")
     if not admin_account_exists():
-        print("  Setup   : No admin account found yet!")
-        print("            Run: flask --app app create-admin")
+        print("  Setup      : No admin account found yet!")
+        print("               Run: flask --app app create-admin")
     print("  Press CTRL+C to stop the server.")
     print("=" * 60)
     app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG", "0") == "1")
