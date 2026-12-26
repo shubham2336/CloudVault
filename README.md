@@ -113,7 +113,7 @@ The objective of CloudVault is to understand the practical implementation of cli
 
 **Shubham Ambhore**
 
-Computer Engineering / Electronics and Telecommunication Project
+TY Entc student
 
 ---
 
