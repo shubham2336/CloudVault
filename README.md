@@ -94,7 +94,7 @@ python app.py
 ### 8. Open in browser
 
 ```text
-http://127.0.0.1:5000
+http://0.0.0.0:5000
 ```
 
 ## 🔐 Security
